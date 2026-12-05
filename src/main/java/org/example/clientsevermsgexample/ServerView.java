@@ -1,4 +1,3 @@
-
 package org.example.clientsevermsgexample;
 
 import javafx.application.Platform;
@@ -39,35 +38,57 @@ public class ServerView {
     private DataInputStream dis;
     private DataOutputStream dos;
 
+    private int port;
+
     @FXML
     public void initialize() {
         button_send.setOnAction(event -> sendMessage());
+    }
 
-        new Thread(this::startServer).start();
+    public void setPort(int port) {
+        this.port = port;
+
+        Thread serverThread = new Thread(this::startServer);
+        serverThread.setDaemon(true);
+        serverThread.start();
     }
 
     private void startServer() {
         try {
-            serverSocket = new ServerSocket(6666);
+            serverSocket = new ServerSocket(port);
 
-            addMessage("Server started on port 6666.");
+            addMessage("Server started on port " + port + ".");
             addMessage("Waiting for client...");
 
             while (!serverSocket.isClosed()) {
+                try {
+                    clientSocket = serverSocket.accept();
 
-                clientSocket = serverSocket.accept();
+                    addMessage("Client connected!");
 
-                addMessage("Client connected!");
+                    dis = new DataInputStream(
+                            clientSocket.getInputStream()
+                    );
 
-                dis = new DataInputStream(
-                        clientSocket.getInputStream());
+                    dos = new DataOutputStream(
+                            clientSocket.getOutputStream()
+                    );
 
-                dos = new DataOutputStream(
-                        clientSocket.getOutputStream());
+                    while (!clientSocket.isClosed()) {
+                        String message = dis.readUTF();
+                        addMessage("Client: " + message);
+                    }
 
-                while (!clientSocket.isClosed()) {
-                    String message = dis.readUTF();
-                    addMessage("Client: " + message);
+                } catch (IOException e) {
+                    addMessage("Client disconnected.");
+                } finally {
+                    try {
+                        if (clientSocket != null) {
+                            clientSocket.close();
+                        }
+                    } catch (IOException e) {
+                        addMessage("Error closing client connection.");
+                    }
                 }
             }
 
@@ -85,14 +106,15 @@ public class ServerView {
         }
 
         try {
-            if (clientSocket != null
-                    && clientSocket.isConnected()
-                    && !clientSocket.isClosed()) {
+            if (clientSocket != null && clientSocket.isConnected()
+                    && !clientSocket.isClosed() && dos != null) {
 
-                dos.writeUTF(message);
-                dos.flush();
+                synchronized (dos) {
+                    dos.writeUTF(message);
+                    dos.flush();
+                }
 
-                addMessage("Server: " + message);
+                addMessage("You: " + message);
 
                 tf_message.clear();
 
@@ -111,7 +133,6 @@ public class ServerView {
             label.setWrapText(true);
 
             vbox_messages.getChildren().add(label);
-
             sp_main.setVvalue(1.0);
         });
     }

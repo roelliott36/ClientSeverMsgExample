@@ -35,21 +35,29 @@ public class ClientView {
     private DataInputStream dis;
     private DataOutputStream dos;
 
+    private int port;
+
     @FXML
     public void initialize() {
         button_send.setOnAction(event -> sendMessage());
+    }
 
-        new Thread(this::connectToServer).start();
+    public void setPort(int port) {
+        this.port = port;
+
+        Thread clientThread = new Thread(this::connectToServer);
+        clientThread.setDaemon(true);
+        clientThread.start();
     }
 
     private void connectToServer() {
         try {
-            socket = new Socket("localhost", 6666);
+            socket = new Socket("localhost", port);
 
             dis = new DataInputStream(socket.getInputStream());
             dos = new DataOutputStream(socket.getOutputStream());
 
-            addMessage("Connected to server!");
+            addMessage("Connected to server on port " + port + "!");
 
             while (!socket.isClosed()) {
                 String message = dis.readUTF();
@@ -71,10 +79,12 @@ public class ClientView {
 
         try {
             if (socket != null && socket.isConnected()
-                    && !socket.isClosed()) {
+                    && !socket.isClosed() && dos != null) {
 
-                dos.writeUTF(message);
-                dos.flush();
+                synchronized (dos) {
+                    dos.writeUTF(message);
+                    dos.flush();
+                }
 
                 addMessage("You: " + message);
 
@@ -95,7 +105,6 @@ public class ClientView {
             label.setWrapText(true);
 
             vbox_messages.getChildren().add(label);
-
             sp_main.setVvalue(1.0);
         });
     }
