@@ -1,3 +1,4 @@
+
 package org.example.clientsevermsgexample;
 
 import javafx.application.Platform;
@@ -38,5 +39,80 @@ public class ServerView {
     private DataInputStream dis;
     private DataOutputStream dos;
 
+    @FXML
+    public void initialize() {
+        button_send.setOnAction(event -> sendMessage());
 
+        new Thread(this::startServer).start();
+    }
+
+    private void startServer() {
+        try {
+            serverSocket = new ServerSocket(6666);
+
+            addMessage("Server started on port 6666.");
+            addMessage("Waiting for client...");
+
+            while (!serverSocket.isClosed()) {
+
+                clientSocket = serverSocket.accept();
+
+                addMessage("Client connected!");
+
+                dis = new DataInputStream(
+                        clientSocket.getInputStream());
+
+                dos = new DataOutputStream(
+                        clientSocket.getOutputStream());
+
+                while (!clientSocket.isClosed()) {
+                    String message = dis.readUTF();
+                    addMessage("Client: " + message);
+                }
+            }
+
+        } catch (IOException e) {
+            addMessage("Server error: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void sendMessage() {
+        String message = tf_message.getText().trim();
+
+        if (message.isEmpty()) {
+            return;
+        }
+
+        try {
+            if (clientSocket != null
+                    && clientSocket.isConnected()
+                    && !clientSocket.isClosed()) {
+
+                dos.writeUTF(message);
+                dos.flush();
+
+                addMessage("Server: " + message);
+
+                tf_message.clear();
+
+            } else {
+                addMessage("No client connected.");
+            }
+
+        } catch (IOException e) {
+            addMessage("Error sending message: " + e.getMessage());
+        }
+    }
+
+    private void addMessage(String message) {
+        Platform.runLater(() -> {
+            Label label = new Label(message);
+            label.setWrapText(true);
+
+            vbox_messages.getChildren().add(label);
+
+            sp_main.setVvalue(1.0);
+        });
+    }
 }

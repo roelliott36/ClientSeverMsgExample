@@ -35,4 +35,68 @@ public class ClientView {
     private DataInputStream dis;
     private DataOutputStream dos;
 
+    @FXML
+    public void initialize() {
+        button_send.setOnAction(event -> sendMessage());
+
+        new Thread(this::connectToServer).start();
+    }
+
+    private void connectToServer() {
+        try {
+            socket = new Socket("localhost", 6666);
+
+            dis = new DataInputStream(socket.getInputStream());
+            dos = new DataOutputStream(socket.getOutputStream());
+
+            addMessage("Connected to server!");
+
+            while (!socket.isClosed()) {
+                String message = dis.readUTF();
+                addMessage("Server: " + message);
+            }
+
+        } catch (IOException e) {
+            addMessage("Connection error: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void sendMessage() {
+        String message = tf_message.getText().trim();
+
+        if (message.isEmpty()) {
+            return;
+        }
+
+        try {
+            if (socket != null && socket.isConnected()
+                    && !socket.isClosed()) {
+
+                dos.writeUTF(message);
+                dos.flush();
+
+                addMessage("You: " + message);
+
+                tf_message.clear();
+
+            } else {
+                addMessage("Not connected to server.");
+            }
+
+        } catch (IOException e) {
+            addMessage("Error sending message: " + e.getMessage());
+        }
+    }
+
+    private void addMessage(String message) {
+        Platform.runLater(() -> {
+            Label label = new Label(message);
+            label.setWrapText(true);
+
+            vbox_messages.getChildren().add(label);
+
+            sp_main.setVvalue(1.0);
+        });
+    }
 }
